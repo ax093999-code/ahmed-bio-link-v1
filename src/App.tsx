@@ -26,6 +26,11 @@ function LinkCard({ link }: { link: typeof LINK_DATA[0] }) {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    // Haptic feedback for touch devices
+    if (e.pointerType === 'touch' && typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(50);
+    }
+
     const pos = updatePointerPos(e.clientX, e.clientY);
     if (!pos) return;
     const size = Math.max(pos.rect.width, pos.rect.height);
@@ -39,11 +44,37 @@ function LinkCard({ link }: { link: typeof LINK_DATA[0] }) {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLAnchorElement>) => {
-    updatePointerPos(e.clientX, e.clientY);
+    // Only track pointer move for mouse to avoid capturing scroll coordinates incorrectly
+    if (e.pointerType === 'mouse') {
+      updatePointerPos(e.clientX, e.clientY);
+    }
   };
 
   const handlePointerLeave = () => {
     setPointerPos(null);
+  };
+
+  const handleTouchStart = () => {
+    // Fallback haptic for older iOS Safari which might not fire pointerdown correctly
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(50);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLAnchorElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (!cardRef.current) return;
+      const rect = cardRef.current.getBoundingClientRect();
+      const x = rect.width / 2;
+      const y = rect.height / 2;
+      const size = Math.max(rect.width, rect.height);
+      const newRipple = { id: Date.now(), x, y, size };
+      setRipples(prev => [...prev, newRipple]);
+
+      setTimeout(() => {
+        setRipples(prev => prev.filter(r => r.id !== newRipple.id));
+      }, 600);
+    }
   };
 
   return (
@@ -58,15 +89,17 @@ function LinkCard({ link }: { link: typeof LINK_DATA[0] }) {
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
         onPointerCancel={handlePointerLeave}
-        onTouchStart={() => {}}
+        onTouchStart={handleTouchStart}
+        onKeyDown={handleKeyDown}
         className="w-full bg-gradient-to-br from-[#1c1c22]/80 to-[#0f0f13]/80 backdrop-blur-md border border-[#1f2937]/50 rounded-xl flex items-center no-underline cursor-pointer group hover:from-[#1a1a22]/95 hover:to-[#0f0f13]/95 hover:border-[#00d4ff]/50 active:from-[#1c1c22]/90 active:to-[#0f0f13]/90 active:border-[#00d4ff]/30 focus-visible:from-[#1a1a22]/95 focus-visible:to-[#0f0f13]/95 focus-visible:border-[#00d4ff]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00d4ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#08080a] transition-all duration-300 active:duration-75 shadow-[0_4px_12px_rgba(0,0,0,0.3)] hover:shadow-[0_0_20px_rgba(0,212,255,0.15),0_8px_20px_rgba(0,0,0,0.5)] active:shadow-[inset_0_2px_8px_rgba(0,0,0,0.6)] focus-visible:shadow-[0_0_20px_rgba(0,212,255,0.15),0_8px_20px_rgba(0,0,0,0.5)] hover:-translate-y-1 active:translate-y-0 hover:scale-[1.015] active:scale-[0.98] focus-visible:-translate-y-1 focus-visible:scale-[1.015] z-10 relative overflow-hidden select-none touch-manipulation"
       >
         <div className="absolute inset-0 z-0 pointer-events-none rounded-xl overflow-hidden">
+          {/* Spotlight only on slightly larger screens where hover/mouse is expected */}
           {pointerPos && (
              <div 
-               className="absolute inset-0 transition-opacity duration-300 ease-out"
+               className="hidden sm:block absolute inset-0 transition-opacity duration-300 ease-out z-0 pointer-events-none mix-blend-screen"
                style={{
-                 background: `radial-gradient(circle 120px at ${pointerPos.x}px ${pointerPos.y}px, rgba(0,212,255,0.12), transparent)`
+                 background: `radial-gradient(circle 250px at ${pointerPos.x}px ${pointerPos.y}px, rgba(0,212,255,0.15), transparent)`
                }}
              />
           )}
@@ -91,7 +124,7 @@ function LinkCard({ link }: { link: typeof LINK_DATA[0] }) {
           <link.Icon size={22} className="sm:w-[24px] sm:h-[24px] drop-shadow-[0_4px_6px_rgba(0,0,0,0.9)] group-hover:drop-shadow-[0_2px_4px_rgba(0,0,0,0.4)] group-active:drop-shadow-none group-focus-visible:drop-shadow-[0_2px_4px_rgba(0,0,0,0.4)] transition-all duration-300 group-active:duration-75" />
         </div>
         
-        <div className="flex-1 text-left min-w-0 pr-2">
+        <div className="flex-1 text-left min-w-0 pr-2" aria-hidden="true">
           <span className="block font-semibold text-[15px] sm:text-[16px] mb-0.5 text-white break-words transition-colors duration-300 group-active:duration-75 group-hover:text-[#00d4ff] group-active:text-[#00d4ff] group-focus-visible:text-[#00d4ff]">
             {link.title}
           </span>
@@ -123,7 +156,7 @@ export default function App() {
         <div className="absolute top-0 inset-x-0 h-[65vh] sm:h-[60vh] z-0 pointer-events-none">
           <div 
             className="w-full h-full bg-cover bg-[center_25%] bg-no-repeat"
-            style={{ backgroundImage: "url('https://res-console.cloudinary.com/dmmbeuysp/thumbnails/transform/v1/image/upload/v1/Q2hhdEdQVF9JbWFnZV9NYXlfMl8yMDI2XzEyXzAyXzUyX0FNX3Buazgydg==/template_primary')" }}
+            style={{ backgroundImage: "url('https://res.cloudinary.com/dxjlwbm7f/image/upload/f_auto,q_auto/ChatGPT_Image_May_4_2026_12_01_24_AM_hdzurt')" }}
           ></div>
           {/* Tiny subtle fade just at the very edge to avoid a sharp cut, removing the big fog */}
           <div className="absolute inset-x-0 bottom-[-2px] h-16 bg-gradient-to-t from-[#08080a] to-transparent"></div>
